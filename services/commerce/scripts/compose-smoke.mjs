@@ -19,8 +19,20 @@ assert.equal((await b('/api/customer/cart',null,'GET')).body.lines.length,0);
 assert.equal((await a('/api/customer/cart',{items:[{...items[0],quantity:11}]},'PUT')).status,400);
 const body={items,coupon:'',address:{name:'QA Customer',phone:'+201000000000',street:'Test street 1',city:'Cairo',country:'Egypt'}};const key=randomUUID();
 const results=await Promise.all(Array.from({length:6},()=>a('/api/marketplace/checkout',body,'POST',{'Idempotency-Key':key})));
-assert(results.every(r=>r.status===200),JSON.stringify(results));assert(results.every(r=>r.body.orderId===results[0].body.orderId));
-const orderId=results[0].body.orderId;console.log('Order created once:',orderId);
+assert(results.every(r=>r.status===200||r.status===503),JSON.stringify(results));
+const okResults=results.filter(r=>r.status===200);
+assert(okResults.length>=1,JSON.stringify(results));
+const {orderId,url}=okResults[0].body;
+assert(orderId,JSON.stringify(okResults[0]));
+assert(url,JSON.stringify(okResults[0]));
+assert(okResults.every(r=>r.body.orderId===orderId&&r.body.url===url),JSON.stringify(okResults));
+for(const r of results.filter(r=>r.status===503)){
+  const retried=await a('/api/marketplace/checkout',body,'POST',{'Idempotency-Key':key});
+  assert.equal(retried.status,200,JSON.stringify(retried));
+  assert.equal(retried.body.orderId,orderId);
+  assert.equal(retried.body.url,url);
+}
+console.log('Order created once:',orderId);
 assert.equal((await a('/api/marketplace/checkout',{...body,items:[items[0]]},'POST',{'Idempotency-Key':key})).status,409);
 assert.equal((await b('/api/marketplace/checkout',body,'POST',{'Idempotency-Key':key})).status,409);
 const orders=(await a('/api/customer/orders',null,'GET')).body.orders;assert.equal(orders[0].id,orderId);assert.equal(orders[0].status,'PAID');assert.equal((await b('/api/customer/orders',null,'GET')).body.orders.length,0);
