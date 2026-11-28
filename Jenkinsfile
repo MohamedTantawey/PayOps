@@ -126,35 +126,35 @@ pipeline {
             }
         }
 
-       stage('Push images to Docker Hub') {
-            steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'DH_USER', passwordVariable: 'DH_TOKEN')]) {
-                    sh '''
-                        set -eu
-                        set +x
-                        echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
+    //    stage('Push images to Docker Hub') {
+    //         steps {
+    //             withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'DH_USER', passwordVariable: 'DH_TOKEN')]) {
+    //                 sh '''
+    //                     set -eu
+    //                     set +x
+    //                     echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
 
-                        for svc in backend frontend worker mock-psp; do
-                            IMG="abdalrhman1/payops-${svc}:${BUILD_NUMBER}"
-                            LATEST="abdalrhman1/payops-${svc}:latest"
-                            docker tag "$IMG" "$LATEST"
-                            echo "Pushing ${IMG} and ${LATEST}..."
-                            for attempt in 1 2 3; do
-                                if docker push --quiet "$IMG" && docker push --quiet "$LATEST"; then
-                                    break
-                                fi
-                                if [ "$attempt" -eq 3 ]; then
-                                    echo "Failed to push payops-${svc} after 3 attempts"
-                                    exit 1
-                                fi
-                                echo "Retrying push for payops-${svc} in 5s (attempt ${attempt}/3)..."
-                                sleep 5
-                            done
-                        done
-                    '''
-                }
-            }
-        }
+    //                     for svc in backend frontend worker mock-psp; do
+    //                         IMG="abdalrhman1/payops-${svc}:${BUILD_NUMBER}"
+    //                         LATEST="abdalrhman1/payops-${svc}:latest"
+    //                         docker tag "$IMG" "$LATEST"
+    //                         echo "Pushing ${IMG} and ${LATEST}..."
+    //                         for attempt in 1 2 3; do
+    //                             if docker push --quiet "$IMG" && docker push --quiet "$LATEST"; then
+    //                                 break
+    //                             fi
+    //                             if [ "$attempt" -eq 3 ]; then
+    //                                 echo "Failed to push payops-${svc} after 3 attempts"
+    //                                 exit 1
+    //                             fi
+    //                             echo "Retrying push for payops-${svc} in 5s (attempt ${attempt}/3)..."
+    //                             sleep 5
+    //                         done
+    //                     done
+    //                 '''
+    //             }
+    //         }
+    //     }
         stage('Push Tagged Images to Amazon ECR') {
             when {
                 expression { return params.DEPLOY_TO_AWS == true }
@@ -162,7 +162,7 @@ pipeline {
             steps {
                 script {
                     try {
-                        withAWS(credentials: 'aws-cd-credentials', region: "${AWS_REGION}") {
+                        withAWS(credentials: 'aws-credentials-id', region: "${AWS_REGION}") {
                             sh '''
                                 set -eu
                                 set +x
@@ -217,7 +217,7 @@ pipeline {
             steps {
                 script {
                     try {
-                        withAWS(credentials: 'aws-cd-credentials', region: "${AWS_REGION}") {
+                        withAWS(credentials: 'aws-credentials-id', region: "${AWS_REGION}") {
                             sh '''
                                 set -eu
                                 if ! command -v aws >/dev/null 2>&1 || ! aws sts get-caller-identity >/dev/null 2>&1; then
