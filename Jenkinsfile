@@ -9,7 +9,7 @@ pipeline {
     parameters {
         booleanParam(
             name: 'DEPLOY_TO_AWS',
-            defaultValue: true,
+            defaultValue: false,
             description: 'Push tagged images to Amazon ECR and deploy to AWS ECS Fargate'
         )
     }
