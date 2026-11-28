@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: payops_admin
       POSTGRES_PASSWORD: change_me_in_secrets_manager
     ports:
-      - "5433:5432"
+      - "5435:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
