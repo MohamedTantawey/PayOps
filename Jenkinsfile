@@ -102,17 +102,81 @@ pipeline {
 
         stage('Start Stack & Health Checks') {
             steps {
+                script {
+                    def resolvedPorts = sh(
+                        script: '''
+                            node -e '
+                                const net = require("node:net");
+                                function isFree(port, host) {
+                                    return new Promise((resolve) => {
+                                        const srv = net.createServer();
+                                        srv.once("error", () => resolve(false));
+                                        srv.once("listening", () => srv.close(() => resolve(true)));
+                                        srv.listen(port, host);
+                                    });
+                                }
+                                async function pickPort(preferred, used) {
+                                    let p = preferred;
+                                    if (used.has(p) || !(await isFree(p, "0.0.0.0")) || !(await isFree(p, "127.0.0.1")) || !(await isFree(p, "::"))) {
+                                        p = preferred + 10000;
+                                        while (used.has(p) || !(await isFree(p, "0.0.0.0")) || !(await isFree(p, "127.0.0.1")) || !(await isFree(p, "::"))) {
+                                            p += 1;
+                                        }
+                                    }
+                                    used.add(p);
+                                    return p;
+                                }
+                                (async () => {
+                                    const used = new Set();
+                                    const entries = [
+                                        ["POSTGRES_HOST_PORT", 5433],
+                                        ["REDIS_HOST_PORT", 6379],
+                                        ["BACKEND_HOST_PORT", 3002],
+                                        ["WORKER_HOST_PORT", 3004],
+                                        ["MOCK_PSP_HOST_PORT", 4001],
+                                        ["MOCK_PSP_SECONDARY_HOST_PORT", 4002],
+                                        ["FRONTEND_HOST_PORT", 8080]
+                                    ];
+                                    for (const [name, preferred] of entries) {
+                                        const port = await pickPort(preferred, used);
+                                        console.log(`${name}=${port}`);
+                                    }
+                                })();
+                            '
+                        ''',
+                        returnStdout: true
+                    ).trim()
+
+                    resolvedPorts.split('\n').each { line ->
+                        def parts = line.split('=', 2)
+                        if (parts.length == 2) {
+                            env."${parts[0]}" = parts[1]
+                        }
+                    }
+
+                    env.DB_PORT = env.POSTGRES_HOST_PORT
+                    env.PAYOPS_BACKEND_HOST_PORT = env.BACKEND_HOST_PORT
+                    env.DATABASE_URL = "postgresql://${env.DB_USER}:${env.DB_PASSWORD}@127.0.0.1:${env.POSTGRES_HOST_PORT}/${env.DB_NAME}"
+                    env.REDIS_URL = "redis://127.0.0.1:${env.REDIS_HOST_PORT}"
+                    env.API_BASE_URL = "http://127.0.0.1:${env.BACKEND_HOST_PORT}"
+                    env.BACKEND_URL = "http://127.0.0.1:${env.BACKEND_HOST_PORT}"
+                    env.PAYOPS_API_URL = "http://127.0.0.1:${env.BACKEND_HOST_PORT}"
+                    env.WORKER_URL = "http://127.0.0.1:${env.WORKER_HOST_PORT}"
+                    env.MOCK_PSP_URL = "http://127.0.0.1:${env.MOCK_PSP_HOST_PORT}"
+                }
+
                 sh '''
                     set -eu
+                    echo "Using host ports: postgres=${POSTGRES_HOST_PORT}, redis=${REDIS_HOST_PORT}, backend=${BACKEND_HOST_PORT}, worker=${WORKER_HOST_PORT}, mock-psp=${MOCK_PSP_HOST_PORT}/${MOCK_PSP_SECONDARY_HOST_PORT}, frontend=${FRONTEND_HOST_PORT}"
                     docker compose up -d --wait --wait-timeout 120 backend worker frontend mock-psp
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${PAYOPS_BACKEND_HOST_PORT}/health"
+                        "http://127.0.0.1:${BACKEND_HOST_PORT}/health"
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${PAYOPS_BACKEND_HOST_PORT}/status"
+                        "http://127.0.0.1:${BACKEND_HOST_PORT}/status"
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
@@ -120,15 +184,15 @@ pipeline {
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        http://127.0.0.1:4001/health
+                        "http://127.0.0.1:${MOCK_PSP_HOST_PORT}/health"
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        http://127.0.0.1:4002/health
+                        "http://127.0.0.1:${MOCK_PSP_SECONDARY_HOST_PORT}/health"
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        http://127.0.0.1:8080/
+                        "http://127.0.0.1:${FRONTEND_HOST_PORT}/"
                 '''
             }
         }
