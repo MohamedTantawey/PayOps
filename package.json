@@ -12,8 +12,9 @@
   "scripts": {
     "migrate": "node backend/src/shared/migrate.js",
     "seed": "node backend/src/shared/seed.js",
-    "test:unit": "node --test backend/test/unit worker/test/unit",
-    "test:integration": "node --test backend/test/integration",
+    "test": "yarn test:unit",
+    "test:unit": "node --test backend/test/unit/hostedCheckout.test.js backend/test/unit/paymentStateMachine.test.js backend/test/unit/paymentValidation.test.js backend/test/unit/piiMasker.test.js backend/test/unit/routingEngine.test.js worker/test/unit/webhookSigning.test.js worker/test/unit/workerHandlers.test.js",
+    "test:integration": "node --test backend/test/integration/payments.test.js",
     "start:backend": "yarn workspace @payops/backend start",
     "dev:backend": "yarn workspace @payops/backend dev",
     "start:worker": "yarn workspace @payops/worker start",
