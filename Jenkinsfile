@@ -125,9 +125,12 @@ pipeline {
                         echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
 
                         for svc in backend frontend worker mock-psp; do
-                            echo "Pushing abdalrhman1/payops-${svc}:${BUILD_NUMBER}..."
+                            IMG="abdalrhman1/payops-${svc}:${BUILD_NUMBER}"
+                            LATEST="abdalrhman1/payops-${svc}:latest"
+                            docker tag "$IMG" "$LATEST"
+                            echo "Pushing ${IMG} and ${LATEST}..."
                             for attempt in 1 2 3; do
-                                if docker push --quiet "abdalrhman1/payops-${svc}:${BUILD_NUMBER}"; then
+                                if docker push --quiet "$IMG" && docker push --quiet "$LATEST"; then
                                     break
                                 fi
                                 if [ "$attempt" -eq 3 ]; then
@@ -150,6 +153,7 @@ pipeline {
         }
         always {
             sh 'docker compose down --volumes --remove-orphans || true'
+            sh 'docker logout || true'
             sh 'docker image prune -f --filter "until=24h" || true'
         }
     }
