@@ -6,11 +6,18 @@ pipeline {
         timeout(time: 30, unit: 'MINUTES')
         timestamps()
     }
-
+    parameters {
+        booleanParam(
+            name: 'DEPLOY_TO_AWS',
+            defaultValue: false,
+            description: 'Push tagged images to Amazon ECR and deploy to AWS ECS Fargate'
+        )
+    }
     environment {
         DOCKER_BUILDKIT = '1'
         IMAGE_TAG = "${BUILD_NUMBER}"
         COMPOSE_PROJECT_NAME = "payops-${BUILD_NUMBER}"
+        DOCKERHUB_NAMESPACE = 'abdalrhman1'
         AWS_REGION = 'eu-north-1'
         ECR_REGISTRY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com'
         ECR_REPOSITORY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com/payops'

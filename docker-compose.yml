@@ -110,9 +110,6 @@ services:
       timeout: 5s
       retries: 10
       start_period: 20s
-    networks:
-      payops-shared:
-        external: true  
 
   worker:
     image: abdalrhman1/payops-worker:${IMAGE_TAG:-latest}
