@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: payops_admin
       POSTGRES_PASSWORD: change_me_in_secrets_manager
     ports:
-      - "5435:5432"
+      - "${PAYOPS_POSTGRES_HOST_PORT:-5435}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,7 +18,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "${PAYOPS_REDIS_HOST_PORT:-6380}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -34,8 +34,8 @@ services:
       MOCK_PSP_PORT: 4001
       MOCK_PAYMO_PORT: 4002
     ports:
-      - "4001:4001"
-      - "4002:4002"
+      - "${PAYOPS_MOCK_PSP_HOST_PORT:-14001}:4001"
+      - "${PAYOPS_MOCK_PAYMO_HOST_PORT:-14002}:4002"
     depends_on:
       redis:
         condition: service_healthy
