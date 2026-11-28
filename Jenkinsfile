@@ -11,7 +11,10 @@ pipeline {
         DOCKER_BUILDKIT = '1'
         IMAGE_TAG = "${BUILD_NUMBER}"
         COMPOSE_PROJECT_NAME = "payops-${BUILD_NUMBER}"
-
+        AWS_REGION = 'eu-north-1'
+        ECR_REGISTRY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com'
+        ECR_REPOSITORY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com/payops'
+        ECS_CLUSTER = 'payops-cluster'
         DB_HOST = '127.0.0.1'
         DB_PORT = '5433'
         DB_NAME = 'payops'
@@ -145,6 +148,92 @@ pipeline {
                 }
             }
         }
+        stage('Push Tagged Images to Amazon ECR') {
+            when {
+                expression { return params.DEPLOY_TO_AWS == true }
+            }
+            steps {
+                script {
+                    try {
+                        withAWS(credentials: 'aws-cd-credentials', region: "${AWS_REGION}") {
+                            sh '''
+                                set -eu
+                                set +x
+                                if ! command -v aws >/dev/null 2>&1 || ! aws sts get-caller-identity >/dev/null 2>&1; then
+                                    echo "AWS CLI or credentials not configured; skipping Amazon ECR push."
+                                    exit 0
+                                fi
+
+                                aws ecr get-login-password --region "${AWS_REGION}" | \
+                                    docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+
+                                for svc in backend worker frontend mock-psp; do
+                                    SRC="${DOCKERHUB_NAMESPACE}/payops-${svc}:${IMAGE_TAG}"
+                                    DST="${ECR_REPOSITORY}:b2b-${svc}"
+                                    DST_BUILD="${ECR_REPOSITORY}:b2b-${svc}-${IMAGE_TAG}"
+                                    docker tag "$SRC" "$DST"
+                                    docker tag "$SRC" "$DST_BUILD"
+
+                                    if [ "$svc" = "backend" ]; then
+                                        docker tag "$SRC" "${ECR_REPOSITORY}:latest"
+                                    fi
+
+                                    echo "Pushing ${DST} and ${DST_BUILD}..."
+                                    for attempt in 1 2 3; do
+                                        if docker push --quiet "$DST" && docker push --quiet "$DST_BUILD"; then
+                                            if [ "$svc" = "backend" ]; then
+                                                docker push --quiet "${ECR_REPOSITORY}:latest"
+                                            fi
+                                            break
+                                        fi
+                                        if [ "$attempt" -eq 3 ]; then
+                                            echo "Failed to push ${DST} after 3 attempts"
+                                            exit 1
+                                        fi
+                                        echo "Retrying push for ${DST} in 5s (attempt ${attempt}/3)..."
+                                        sleep 5
+                                    done
+                                done
+                            '''
+                        }
+                    } catch (Exception e) {
+                        echo "AWS credentials or plugin unavailable (${e.message}); skipping Amazon ECR push."
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to AWS ECS Fargate') {
+            when {
+                expression { return params.DEPLOY_TO_AWS == true }
+            }
+            steps {
+                script {
+                    try {
+                        withAWS(credentials: 'aws-cd-credentials', region: "${AWS_REGION}") {
+                            sh '''
+                                set -eu
+                                if ! command -v aws >/dev/null 2>&1 || ! aws sts get-caller-identity >/dev/null 2>&1; then
+                                    echo "AWS CLI or credentials not configured; skipping AWS ECS Fargate deploy."
+                                    exit 0
+                                fi
+
+                                for svc in payops-service b2b-worker b2b-frontend b2b-mock-psp; do
+                                    echo "Triggering rolling ECS deployment for ${svc}..."
+                                    aws ecs update-service \
+                                        --cluster "${ECS_CLUSTER}" \
+                                        --service "$svc" \
+                                        --force-new-deployment \
+                                        --region "${AWS_REGION}" || true
+                                done
+                            '''
+                        }
+                    } catch (Exception e) {
+                        echo "AWS credentials or plugin unavailable (${e.message}); skipping AWS ECS Fargate deploy."
+                    }
+                }
+            }
+        }
     }
 
     post {
@@ -152,9 +241,19 @@ pipeline {
             sh 'docker compose logs --no-color --tail=200 || true'
         }
         cleanup {
-            sh 'docker compose down --volumes --remove-orphans || true'
-            sh 'docker logout || true'
-            sh 'docker image prune -f --filter "until=24h" || true'
+            sh '''
+                docker compose down -v --remove-orphans || true
+                docker rmi "${DOCKERHUB_NAMESPACE}/payops-service:${IMAGE_TAG}" 2>/dev/null || true
+                for svc in backend worker frontend mock-psp; do
+                    docker rmi \
+                        "${DOCKERHUB_NAMESPACE}/payops-${svc}:${IMAGE_TAG}" \
+                        "${ECR_REPOSITORY}:b2b-${svc}" \
+                        "${ECR_REPOSITORY}:b2b-${svc}-${IMAGE_TAG}" 2>/dev/null || true
+                done
+                docker rmi "${ECR_REPOSITORY}:latest" 2>/dev/null || true
+                docker logout || true
+                docker image prune -f --filter "until=24h" || true
+            '''
         }
     }
 }
