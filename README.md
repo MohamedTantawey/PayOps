@@ -455,6 +455,24 @@ yarn build
 - **API Contract**: [`payops-contract.md`](./payops-contract.md) — Detailed API request/response specifications
 - **Jenkins CI/CD**: [`Jenkinsfile`](./Jenkinsfile) — Pipeline configuration
 
+### Jenkins Docker-out-of-Docker (DooD) Alignment
+
+When running Jenkins in Docker (`jenkins-local`) with `/var/run/docker.sock` mounted, bind-mount `/var/jenkins_home` to the exact same path on the host so Docker Compose file mounts resolve cleanly on the host daemon:
+
+```bash
+# Migrate an existing named jenkins_home volume to /var/jenkins_home (if applicable)
+docker run --rm -v jenkins_home:/from -v /var/jenkins_home:/to alpine sh -c "cp -a /from/. /to/"
+
+# Run Jenkins with matching host path bind mount
+docker run -d --name jenkins-local -p 8081:8080 -p 50000:50000 \
+  -v /var/jenkins_home:/var/jenkins_home \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  jenkins/jenkins:lts
+
+# Ensure yarn is available inside the Jenkins container
+docker exec -u 0 jenkins-local npm install -g yarn
+```
+
 ---
 
 ## 📄 License
