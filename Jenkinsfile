@@ -10,7 +10,7 @@ pipeline {
     parameters {
         booleanParam(
             name: 'ENABLE_SONARQUBE',
-            defaultValue: false,
+            defaultValue: true,
             description: 'Run SonarQube analysis and quality gate'
         )
         booleanParam(
@@ -36,6 +36,7 @@ pipeline {
         BACKEND_URL = 'http://127.0.0.1:3002'
         PAYOPS_API_URL = 'http://127.0.0.1:3002'
         DOCKERHUB_NAMESPACE = 'abdalrhman1'
+        SONAR_HOST_URL = 'http://sonarqube:9000'
 
         AWS_REGION = 'eu-north-1'
         ECR_REGISTRY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com'
@@ -71,23 +72,24 @@ pipeline {
 
         stage('SonarQube & Quality Gate') {
             when {
-                expression { return params.ENABLE_SONARQUBE == true }
+                expression { return params.ENABLE_SONARQUBE != false }
             }
             steps {
-                script {
-                    def scannerCmd = 'npx --yes sonar-scanner'
-                    try {
-                        def scannerHome = tool 'SonarQubeScanner'
-                        scannerCmd = "${scannerHome}/bin/sonar-scanner"
-                    } catch (Exception ignored) {
-                        echo 'SonarQubeScanner tool not configured; falling back to npx sonar-scanner'
-                    }
-                    withSonarQubeEnv('SonarQube') {
-                        sh "${scannerCmd}"
-                    }
-                    timeout(time: 5, unit: 'MINUTES') {
-                        waitForQualityGate abortPipeline: true
-                    }
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    sh '''
+                        set -eu
+                        set +x
+                        docker run --rm \
+                            --network ci-net \
+                            -v "${WORKSPACE}:/usr/src" \
+                            -w /usr/src \
+                            sonarsource/sonar-scanner-cli:latest \
+                            -Dsonar.host.url="${SONAR_HOST_URL}" \
+                            -Dsonar.login="${SONAR_TOKEN}" \
+                            -Dsonar.working.directory=/tmp/.scannerwork \
+                            -Dsonar.qualitygate.wait=true \
+                            -Dsonar.qualitygate.timeout=300
+                    '''
                 }
             }
         }
