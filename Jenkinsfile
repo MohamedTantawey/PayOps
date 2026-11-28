@@ -151,7 +151,7 @@ pipeline {
         failure {
             sh 'docker compose logs --no-color --tail=200 || true'
         }
-        always {
+        cleanup {
             sh 'docker compose down --volumes --remove-orphans || true'
             sh 'docker logout || true'
             sh 'docker image prune -f --filter "until=24h" || true'
