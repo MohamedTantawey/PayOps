@@ -4,6 +4,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import type { StoreProduct } from '@/lib/demo';
 import { convertFromEgpCents, formatMoney } from '@/lib/money';
+import { generateUuid } from '@/lib/uuid';
 import { ProductArt } from './ProductArt';
 
 type Line = { product: StoreProduct; quantity: number };
@@ -201,7 +202,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       } catch {}
     }
     const body = uncertain && attempt.current ? attempt.current.body : JSON.stringify({ items, coupon: applied, address, currency, paymentMethod, captureMethod: manualCapture ? 'manual' : 'automatic', vaultToken: vaultTokenToUse, simulateFailover });
-    if (!attempt.current || attempt.current.body !== body) attempt.current = { key: crypto.randomUUID(), body };
+    if (!attempt.current || attempt.current.body !== body) attempt.current = { key: generateUuid(), body };
     sessionStorage.setItem('payops-checkout-attempt', JSON.stringify(attempt.current));
     try {
       if (!uncertain) { const sync = await fetch('/api/customer/cart', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }); if (!sync.ok) throw Error('Input: ' + (await sync.json()).error); }

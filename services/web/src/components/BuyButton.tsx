@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import { generateUuid } from "@/lib/uuid";
 
 export function BuyButton({
   productId,
@@ -14,7 +15,7 @@ export function BuyButton({
   const [error, setError] = useState<string | null>(null);
 
   async function buy() {
-    key.current ??= crypto.randomUUID();
+    key.current ??= generateUuid();
     setLoading(true);
     setError(null);
     try {
