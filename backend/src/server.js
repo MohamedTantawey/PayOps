@@ -20,6 +20,16 @@ const adminRouter = require('./routes/admin');
 const app = express();
 
 app.disable('x-powered-by');
+app.use((req, _res, next) => {
+  if (
+    req.url === '/payops/api' ||
+    req.url.startsWith('/payops/api/') ||
+    req.url.startsWith('/payops/api?')
+  ) {
+    req.url = req.url.slice('/payops/api'.length) || '/';
+  }
+  next();
+});
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(metricsMiddleware);

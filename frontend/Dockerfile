@@ -17,7 +17,11 @@ RUN yarn workspace @payops/frontend build
 
 FROM nginx:1.27-alpine
 
-COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+ENV BACKEND_HOST=backend
+ENV BACKEND_PORT=3000
+
+COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 
 EXPOSE 8080

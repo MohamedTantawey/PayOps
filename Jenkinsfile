@@ -6,25 +6,22 @@ pipeline {
         timeout(time: 30, unit: 'MINUTES')
         timestamps()
     }
-
     parameters {
         booleanParam(
-            name: 'ENABLE_SONARQUBE',
-            defaultValue: true,
-            description: 'Run SonarQube analysis and quality gate'
-        )
-        booleanParam(
             name: 'DEPLOY_TO_AWS',
-            defaultValue: false,
+            defaultValue: true,
             description: 'Push tagged images to Amazon ECR and deploy to AWS ECS Fargate'
         )
     }
-
     environment {
         DOCKER_BUILDKIT = '1'
         IMAGE_TAG = "${BUILD_NUMBER}"
         COMPOSE_PROJECT_NAME = "payops-${BUILD_NUMBER}"
-
+        DOCKERHUB_NAMESPACE = 'abdalrhman1'
+        AWS_REGION = 'eu-north-1'
+        ECR_REGISTRY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com'
+        ECR_REPOSITORY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com/payops'
+        ECS_CLUSTER = 'payops-cluster'
         DB_HOST = '127.0.0.1'
         DB_PORT = '5433'
         DB_NAME = 'payops'
@@ -34,18 +31,10 @@ pipeline {
         PAYOPS_BACKEND_HOST_PORT = '3002'
         WORKER_HOST_PORT = '3004'
         BACKEND_URL = 'http://127.0.0.1:3002'
-        PAYOPS_API_URL = 'http://127.0.0.1:3002'
-        DOCKERHUB_NAMESPACE = 'abdalrhman1'
-        SONAR_HOST_URL = 'http://sonarqube:9000'
-
-        AWS_REGION = 'eu-north-1'
-        ECR_REGISTRY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com'
-        ECR_REPOSITORY = '950219439587.dkr.ecr.eu-north-1.amazonaws.com/payops'
-        ECS_CLUSTER = 'payops-prod-cluster'
     }
 
     stages {
-        stage('Setup & Compose Validation') {
+        stage('Build environment setup') {
             steps {
                 sh '''
                     set -eu
@@ -58,151 +47,114 @@ pipeline {
                     command -v timeout
                     test -f package.json
                     test -f yarn.lock
-                    docker compose config --quiet
-                    yarn install --frozen-lockfile
                 '''
             }
         }
 
-        stage('Unit & Contract Tests') {
+        stage('Validate Compose') {
+            steps {
+                sh 'docker compose config --quiet'
+            }
+        }
+
+        stage('Install dependencies') {
+            steps {
+                sh 'yarn install --frozen-lockfile'
+            }
+        }
+
+        stage('Unit tests') {
             steps {
                 sh 'yarn test:unit'
             }
         }
 
-        stage('SonarQube & Quality Gate') {
-            when {
-                expression { return params.ENABLE_SONARQUBE != false }
-            }
+        stage('SonarQube Analysis') {
             steps {
-                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
-                    sh '''
-                        set -eu
-                        set +x
-                        docker run --rm \
-                            --network ci-net \
-                            -v "${WORKSPACE}:/usr/src" \
-                            -w /usr/src \
-                            sonarsource/sonar-scanner-cli:latest \
-                            -Dsonar.host.url="${SONAR_HOST_URL}" \
-                            -Dsonar.login="${SONAR_TOKEN}" \
-                            -Dsonar.working.directory=/tmp/.scannerwork \
-                            -Dsonar.qualitygate.wait=true \
-                            -Dsonar.qualitygate.timeout=300
-                    '''
+                script {
+                    def scannerHome = tool 'SonarQubeScanner'
+                    withSonarQubeEnv('SonarQube') {
+                        sh "${scannerHome}/bin/sonar-scanner"
+                    }
                 }
             }
         }
 
-        stage('Docker Build') {
+        stage('Quality gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Build all the images') {
             steps {
                 sh 'docker compose build'
             }
         }
 
-        stage('Start Stack & Health Checks') {
+        stage('Start test stack') {
             steps {
-                script {
-                    def resolvedPorts = sh(
-                        script: '''
-                            node -e '
-                                const net = require("node:net");
-                                function isFree(port, host) {
-                                    return new Promise((resolve) => {
-                                        const srv = net.createServer();
-                                        srv.once("error", () => resolve(false));
-                                        srv.once("listening", () => srv.close(() => resolve(true)));
-                                        srv.listen(port, host);
-                                    });
-                                }
-                                async function pickPort(preferred, used) {
-                                    let p = preferred;
-                                    if (used.has(p) || !(await isFree(p, "0.0.0.0")) || !(await isFree(p, "127.0.0.1")) || !(await isFree(p, "::"))) {
-                                        p = preferred + 10000;
-                                        while (used.has(p) || !(await isFree(p, "0.0.0.0")) || !(await isFree(p, "127.0.0.1")) || !(await isFree(p, "::"))) {
-                                            p += 1;
-                                        }
-                                    }
-                                    used.add(p);
-                                    return p;
-                                }
-                                (async () => {
-                                    const used = new Set();
-                                    const entries = [
-                                        ["POSTGRES_HOST_PORT", 5433],
-                                        ["REDIS_HOST_PORT", 6379],
-                                        ["BACKEND_HOST_PORT", 3002],
-                                        ["WORKER_HOST_PORT", 3004],
-                                        ["MOCK_PSP_HOST_PORT", 4001],
-                                        ["MOCK_PSP_SECONDARY_HOST_PORT", 4002],
-                                        ["FRONTEND_HOST_PORT", 8080]
-                                    ];
-                                    for (const [name, preferred] of entries) {
-                                        const port = await pickPort(preferred, used);
-                                        console.log(`${name}=${port}`);
-                                    }
-                                })();
-                            '
-                        ''',
-                        returnStdout: true
-                    ).trim()
-
-                    resolvedPorts.split('\n').each { line ->
-                        def parts = line.split('=', 2)
-                        if (parts.length == 2) {
-                            env."${parts[0]}" = parts[1]
-                        }
-                    }
-
-                    env.DB_PORT = env.POSTGRES_HOST_PORT
-                    env.PAYOPS_BACKEND_HOST_PORT = env.BACKEND_HOST_PORT
-                    env.DATABASE_URL = "postgresql://${env.DB_USER}:${env.DB_PASSWORD}@127.0.0.1:${env.POSTGRES_HOST_PORT}/${env.DB_NAME}"
-                    env.REDIS_URL = "redis://127.0.0.1:${env.REDIS_HOST_PORT}"
-                    env.API_BASE_URL = "http://127.0.0.1:${env.BACKEND_HOST_PORT}"
-                    env.BACKEND_URL = "http://127.0.0.1:${env.BACKEND_HOST_PORT}"
-                    env.PAYOPS_API_URL = "http://127.0.0.1:${env.BACKEND_HOST_PORT}"
-                    env.WORKER_URL = "http://127.0.0.1:${env.WORKER_HOST_PORT}"
-                    env.MOCK_PSP_URL = "http://127.0.0.1:${env.MOCK_PSP_HOST_PORT}"
-                }
-
-                sh '''
-                    set -eu
-                    echo "Using host ports: postgres=${POSTGRES_HOST_PORT}, redis=${REDIS_HOST_PORT}, backend=${BACKEND_HOST_PORT}, worker=${WORKER_HOST_PORT}, mock-psp=${MOCK_PSP_HOST_PORT}/${MOCK_PSP_SECONDARY_HOST_PORT}, frontend=${FRONTEND_HOST_PORT}"
-                    docker compose up -d --wait --wait-timeout 120 backend worker frontend mock-psp
-
-                    curl --fail --retry 30 --retry-connrefused \
-                        --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${BACKEND_HOST_PORT}/health"
-
-                    curl --fail --retry 30 --retry-connrefused \
-                        --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${BACKEND_HOST_PORT}/status"
-
-                    curl --fail --retry 30 --retry-connrefused \
-                        --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${WORKER_HOST_PORT}/health"
-
-                    curl --fail --retry 30 --retry-connrefused \
-                        --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${MOCK_PSP_HOST_PORT}/health"
-
-                    curl --fail --retry 30 --retry-connrefused \
-                        --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${MOCK_PSP_SECONDARY_HOST_PORT}/health"
-
-                    curl --fail --retry 30 --retry-connrefused \
-                        --retry-delay 2 --max-time 5 \
-                        "http://127.0.0.1:${FRONTEND_HOST_PORT}/"
-                '''
+                sh 'docker compose up -d --wait --wait-timeout 120'
             }
         }
 
-        stage('Integration & Smoke Tests') {
+        stage('Integration tests') {
             steps {
                 sh 'yarn test:integration'
             }
         }
 
+        stage('Smoke tests') {
+            steps {
+                sh '''
+                    set -eu
+
+                    curl --fail --retry 30 --retry-connrefused \
+                        --retry-delay 2 --max-time 5 \
+                        http://127.0.0.1:3002/status
+
+                    curl --fail --retry 30 --retry-connrefused \
+                        --retry-delay 2 --max-time 5 \
+                        http://127.0.0.1:3004/health
+
+                    curl --fail --retry 30 --retry-connrefused \
+                        --retry-delay 2 --max-time 5 \
+                        http://127.0.0.1:8080/
+                '''
+            }
+        }
+
+    //    stage('Push images to Docker Hub') {
+    //         steps {
+    //             withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'DH_USER', passwordVariable: 'DH_TOKEN')]) {
+    //                 sh '''
+    //                     set -eu
+    //                     set +x
+    //                     echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
+
+    //                     for svc in backend frontend worker mock-psp; do
+    //                         IMG="abdalrhman1/payops-${svc}:${BUILD_NUMBER}"
+    //                         LATEST="abdalrhman1/payops-${svc}:latest"
+    //                         docker tag "$IMG" "$LATEST"
+    //                         echo "Pushing ${IMG} and ${LATEST}..."
+    //                         for attempt in 1 2 3; do
+    //                             if docker push --quiet "$IMG" && docker push --quiet "$LATEST"; then
+    //                                 break
+    //                             fi
+    //                             if [ "$attempt" -eq 3 ]; then
+    //                                 echo "Failed to push payops-${svc} after 3 attempts"
+    //                                 exit 1
+    //                             fi
+    //                             echo "Retrying push for payops-${svc} in 5s (attempt ${attempt}/3)..."
+    //                             sleep 5
+    //                         done
+    //                     done
+    //                 '''
+    //             }
+    //         }
+    //     }
         stage('Push Tagged Images to Amazon ECR') {
             when {
                 expression { return params.DEPLOY_TO_AWS == true }
@@ -210,7 +162,7 @@ pipeline {
             steps {
                 script {
                     try {
-                        withAWS(credentials: 'aws-cd-credentials', region: "${AWS_REGION}") {
+                        withAWS(credentials: 'aws-credentials-id', region: "${AWS_REGION}") {
                             sh '''
                                 set -eu
                                 set +x
@@ -229,9 +181,16 @@ pipeline {
                                     docker tag "$SRC" "$DST"
                                     docker tag "$SRC" "$DST_BUILD"
 
+                                    if [ "$svc" = "backend" ]; then
+                                        docker tag "$SRC" "${ECR_REPOSITORY}:latest"
+                                    fi
+
                                     echo "Pushing ${DST} and ${DST_BUILD}..."
                                     for attempt in 1 2 3; do
                                         if docker push --quiet "$DST" && docker push --quiet "$DST_BUILD"; then
+                                            if [ "$svc" = "backend" ]; then
+                                                docker push --quiet "${ECR_REPOSITORY}:latest"
+                                            fi
                                             break
                                         fi
                                         if [ "$attempt" -eq 3 ]; then
@@ -258,7 +217,7 @@ pipeline {
             steps {
                 script {
                     try {
-                        withAWS(credentials: 'aws-cd-credentials', region: "${AWS_REGION}") {
+                        withAWS(credentials: 'aws-credentials-id', region: "${AWS_REGION}") {
                             sh '''
                                 set -eu
                                 if ! command -v aws >/dev/null 2>&1 || ! aws sts get-caller-identity >/dev/null 2>&1; then
@@ -266,7 +225,7 @@ pipeline {
                                     exit 0
                                 fi
 
-                                for svc in payops-app b2b-worker b2b-frontend b2b-mock-psp; do
+                                for svc in payops-service b2b-worker b2b-frontend b2b-mock-psp; do
                                     echo "Triggering rolling ECS deployment for ${svc}..."
                                     aws ecs update-service \
                                         --cluster "${ECS_CLUSTER}" \
@@ -291,12 +250,14 @@ pipeline {
         cleanup {
             sh '''
                 docker compose down -v --remove-orphans || true
+                docker rmi "${DOCKERHUB_NAMESPACE}/payops-service:${IMAGE_TAG}" 2>/dev/null || true
                 for svc in backend worker frontend mock-psp; do
                     docker rmi \
                         "${DOCKERHUB_NAMESPACE}/payops-${svc}:${IMAGE_TAG}" \
                         "${ECR_REPOSITORY}:b2b-${svc}" \
                         "${ECR_REPOSITORY}:b2b-${svc}-${IMAGE_TAG}" 2>/dev/null || true
                 done
+                docker rmi "${ECR_REPOSITORY}:latest" 2>/dev/null || true
                 docker logout || true
                 docker image prune -f --filter "until=24h" || true
             '''
