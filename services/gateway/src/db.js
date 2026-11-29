@@ -14,7 +14,12 @@ export async function createDb(url) {
       close: () => lite.close(),
     };
   }
-  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  const useSsl = /[?&]sslmode=(no-verify|require)\b/i.test(url);
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: 10,
+    ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+  });
   return {
     query: (sql, params = []) => pool.query(sql, params),
     exec: (sql) => pool.query(sql),
