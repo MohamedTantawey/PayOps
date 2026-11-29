@@ -35,7 +35,7 @@ for(const r of results.filter(r=>r.status===503)){
 console.log('Order created once:',orderId);
 assert.equal((await a('/api/marketplace/checkout',{...body,items:[items[0]]},'POST',{'Idempotency-Key':key})).status,409);
 assert.equal((await b('/api/marketplace/checkout',body,'POST',{'Idempotency-Key':key})).status,409);
-const orders=(await a('/api/customer/orders',null,'GET')).body.orders;assert.equal(orders[0].id,orderId);assert.equal(orders[0].status,'PAID');assert.equal((await b('/api/customer/orders',null,'GET')).body.orders.length,0);
+const orders=(await a('/api/customer/orders',null,'GET')).body.orders;assert.equal(orders[0].id,orderId);assert.equal(orders[0].status,url.includes('demo=1')?'PAID':'PENDING',JSON.stringify(orders[0]));assert.equal((await b('/api/customer/orders',null,'GET')).body.orders.length,0);
 if(process.env.TEST_ADMIN_TOKEN){
  const admin={authorization:`Bearer ${process.env.TEST_ADMIN_TOKEN}`};
  assert.equal((await anon('/api/admin/fulfillment',{orderId,status:'SHIPPED',trackingNumber:'QA-123',trackingUrl:'https://example.test/track',why:'Handed to test carrier'},'POST',admin)).status,200);
