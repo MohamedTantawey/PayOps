@@ -17,7 +17,7 @@ const TABS = [
 ];
 
 export default function App() {
-  const checkoutMatch = window.location.pathname.match(/^\/checkout\/([0-9a-f-]{36})$/i);
+  const checkoutMatch = window.location.pathname.match(/^(?:\/payops)?\/checkout\/([0-9a-f-]{36})$/i);
   if (checkoutMatch) return <HostedCheckout intentId={checkoutMatch[1]} />;
 
   const [mode, setMode] = useState('test');
@@ -45,7 +45,7 @@ export default function App() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
           <h1 style={{ margin: 0, fontSize: '1.25rem' }}>PayOps Control Center</h1>
           <a
-            href="/api-docs"
+            href="/payops/api/api-docs"
             target="_blank"
             rel="noreferrer"
             style={{ fontSize: '0.82rem', color: 'var(--payops-accent-ink)', textDecoration: 'none' }}

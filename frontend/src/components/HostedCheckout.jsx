@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './HostedCheckout.css';
 
-const API_BASE = import.meta.env.VITE_API_URL || '';
+const API_BASE = import.meta.env.VITE_API_URL || '/payops/api';
 
 async function checkoutRequest(path, secret, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, {

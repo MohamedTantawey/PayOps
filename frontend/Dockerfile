@@ -24,4 +24,4 @@ ENV BACKEND_PORT=3000
 COPY frontend/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 
-EXPOSE 8080
+EXPOSE 80

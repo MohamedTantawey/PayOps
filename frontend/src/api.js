@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || '';
+const API_BASE = import.meta.env.VITE_API_URL || '/payops/api';
 
 export const DEFAULT_KEYS = {
   test: 'sk_test_demo_000000000000000000000000',

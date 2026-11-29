@@ -8,7 +8,7 @@ export function StatusBanner({ mode }) {
     let mounted = true;
     const load = async () => {
       try {
-        const res = await fetch(`/status?mode=${mode}`);
+        const res = await fetch(`/payops/api/status?mode=${mode}`);
         const data = await res.json();
         if (mounted) {
           setStatus(data);
