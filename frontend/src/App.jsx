@@ -17,7 +17,12 @@ const TABS = [
 ];
 
 export default function App() {
-  const checkoutMatch = window.location.pathname.match(/^(?:\/payops)?\/checkout\/([0-9a-f-]{36})$/i);
+  // ALB Priority 31 redirects /checkout → /payops#{path}, so the browser lands on
+  // pathname=/payops with hash=#/checkout/{uuid}#{checkoutSecret}.
+  // We also handle direct navigation to /payops/checkout/{uuid} (dev / nginx proxy).
+  const pathMatch = window.location.pathname.match(/^(?:\/payops)?\/checkout\/([0-9a-f-]{36})$/i);
+  const hashMatch = window.location.hash.match(/^#\/checkout\/([0-9a-f-]{36})/i);
+  const checkoutMatch = pathMatch || hashMatch;
   if (checkoutMatch) return <HostedCheckout intentId={checkoutMatch[1]} />;
 
   const [mode, setMode] = useState('test');

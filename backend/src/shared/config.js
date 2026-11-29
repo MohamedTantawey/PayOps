@@ -5,8 +5,12 @@ const dotenv = require('dotenv');
 // Load .env from project root if present
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 const projectRoot = path.resolve(__dirname, '../../../');
+// If LOCAL_STORAGE_PATH is already absolute (e.g. /app/storage/invoices from EFS mount),
+// use it as-is. If it's relative (local dev), resolve it against the project root.
 const localStoragePath = process.env.LOCAL_STORAGE_PATH
-  ? path.resolve(projectRoot, process.env.LOCAL_STORAGE_PATH)
+  ? (path.isAbsolute(process.env.LOCAL_STORAGE_PATH)
+      ? process.env.LOCAL_STORAGE_PATH
+      : path.resolve(projectRoot, process.env.LOCAL_STORAGE_PATH))
   : path.resolve(projectRoot, 'storage/invoices');
 
 const config = {

@@ -29,7 +29,10 @@ export function HostedCheckout({ intentId }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const secret = window.location.hash.slice(1);
+  const rawHash = window.location.hash.slice(1);
+  const secret = rawHash.startsWith('/checkout/')
+    ? (rawHash.includes('#') ? rawHash.slice(rawHash.indexOf('#') + 1) : '')
+    : rawHash;
 
   useEffect(() => {
     let active = true;
