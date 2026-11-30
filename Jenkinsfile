@@ -62,7 +62,7 @@ pipeline {
                 script {
                     def scannerHome = tool 'SonarQubeScanner'
                     withSonarQubeEnv('SonarQube') {
-                        sh "${scannerHome}/bin/sonar-scanner"
+                        sh "${scannerHome}/bin/sonar-scanner -Dsonar.nodejs.executable=/var/lib/jenkins/.sonar/js/node-runtime/node"
                     }
                 }
             }
@@ -191,7 +191,7 @@ pipeline {
 
         cleanup {
             sh '''
-                docker compose down -v --remove-orphans || true
+                docker compose down --remove-orphans || true
             '''
         }
     }
