@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -34,7 +33,6 @@ test('checkout secrets are stored as hashes and compared in constant time', () =
   assert.equal(checkoutSecretMatches('another-secret', hash), false);
   assert.equal(checkoutSecretMatches('', hash), false);
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -70,4 +68,3 @@ test('checkout secrets are stored as hashes and compared in constant time', () =
   assert.equal(checkoutSecretMatches('another-secret', hash), false);
   assert.equal(checkoutSecretMatches('', hash), false);
 });
->>>>>>> origin/payops-control

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # PayOps API Contract
 
 This document is the repository implementation contract for the PayOps HTTP API.
@@ -814,7 +813,6 @@ The route-not-found response uses HTTP 404:
   }
 }
 ```
-=======
 # PayOps API Contract
 
 This document is the repository implementation contract for the PayOps HTTP API.
@@ -1630,4 +1628,3 @@ The route-not-found response uses HTTP 404:
   }
 }
 ```
->>>>>>> origin/payops-control

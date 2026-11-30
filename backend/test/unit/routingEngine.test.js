@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { resolveCandidateList } = require('../../src/core/routingEngine');
@@ -59,7 +58,6 @@ test('respects routing rule amount and card-network conditions', () => {
     ['mock_paymo']
   );
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { resolveCandidateList } = require('../../src/core/routingEngine');
@@ -120,4 +118,3 @@ test('respects routing rule amount and card-network conditions', () => {
     ['mock_paymo']
   );
 });
->>>>>>> origin/payops-control

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const crypto = require('crypto');
 const db = require('../shared/db');
 
@@ -91,7 +90,6 @@ module.exports = {
   createHostedCheckout,
   findHostedCheckout,
 };
-=======
 const crypto = require('crypto');
 const db = require('../shared/db');
 
@@ -184,4 +182,3 @@ module.exports = {
   createHostedCheckout,
   findHostedCheckout,
 };
->>>>>>> origin/payops-control

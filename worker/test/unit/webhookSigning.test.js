@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -22,7 +21,6 @@ test('signs the timestamp and exact raw request body with HMAC-SHA256', () => {
     `t=${timestamp},v1=${digest}`
   );
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -46,4 +44,3 @@ test('signs the timestamp and exact raw request body with HMAC-SHA256', () => {
     `t=${timestamp},v1=${digest}`
   );
 });
->>>>>>> origin/payops-control

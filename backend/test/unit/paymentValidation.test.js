@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vaultClient = require('../../src/core/vaultClient');
@@ -35,7 +34,6 @@ test('rejects CVVs that are not three or four digits', async () => {
     (error) => error.code === 'invalid_cvv' && error.statusCode === 400
   );
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vaultClient = require('../../src/core/vaultClient');
@@ -72,4 +70,3 @@ test('rejects CVVs that are not three or four digits', async () => {
     (error) => error.code === 'invalid_cvv' && error.statusCode === 400
   );
 });
->>>>>>> origin/payops-control

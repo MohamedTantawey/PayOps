@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -46,7 +45,6 @@ test('rejects transitions out of terminal payment attempt states', () => {
     );
   }
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
@@ -94,4 +92,3 @@ test('rejects transitions out of terminal payment attempt states', () => {
     );
   }
 });
->>>>>>> origin/payops-control

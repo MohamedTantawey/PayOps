@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -105,7 +104,6 @@ test('dispatches a webhook and records its successful delivery', async (t) => {
     .signWebhookPayload(requestOptions.body, endpoint.signing_secret, Number(timestamp));
   assert.equal(requestOptions.headers['X-PayOps-Signature'], expectedSignature);
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -212,4 +210,3 @@ test('dispatches a webhook and records its successful delivery', async (t) => {
     .signWebhookPayload(requestOptions.body, endpoint.signing_secret, Number(timestamp));
   assert.equal(requestOptions.headers['X-PayOps-Signature'], expectedSignature);
 });
->>>>>>> origin/payops-control

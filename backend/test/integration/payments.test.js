@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -61,7 +60,6 @@ test('replays a payment response for a repeated idempotency key', async () => {
   assert.equal(second.response.headers.get('x-payops-idempotent-replay'), 'true');
   assert.equal(second.body.intent.id, first.body.intent.id);
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -124,4 +122,3 @@ test('replays a payment response for a repeated idempotency key', async () => {
   assert.equal(second.response.headers.get('x-payops-idempotent-replay'), 'true');
   assert.equal(second.body.intent.id, first.body.intent.id);
 });
->>>>>>> origin/payops-control

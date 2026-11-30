@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sanitizeResponsePayload } = require('../../src/middleware/piiMasker');
@@ -17,7 +16,6 @@ test('only endpoint creation can opt into returning its webhook signing secret',
     'whsec_test_one_time_secret'
   );
 });
-=======
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { sanitizeResponsePayload } = require('../../src/middleware/piiMasker');
@@ -36,4 +34,3 @@ test('only endpoint creation can opt into returning its webhook signing secret',
     'whsec_test_one_time_secret'
   );
 });
->>>>>>> origin/payops-control
