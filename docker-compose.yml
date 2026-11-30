@@ -137,6 +137,9 @@ services:
         condition: service_completed_successfully
       mock-psp:
         condition: service_started
+    networks:
+      - default
+      - ecommerce-backend
 
   frontend:
     image: abdalrhman1/payops-frontend:${IMAGE_TAG:-latest}
@@ -154,3 +157,8 @@ services:
 volumes:
   postgres_data:
   invoice_storage:
+
+networks:
+  ecommerce-backend:
+    external: true
+    name: ecommerce-local_backend
