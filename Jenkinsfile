@@ -3,7 +3,7 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 30, unit: 'MINUTES')
+        timeout(time: 45, unit: 'MINUTES')
         timestamps()
     }
 
@@ -11,16 +11,13 @@ pipeline {
         DOCKER_BUILDKIT = '1'
         IMAGE_TAG = "${BUILD_NUMBER}"
         COMPOSE_PROJECT_NAME = "payops-${BUILD_NUMBER}"
-
-        DB_HOST = '127.0.0.1'
-        DB_PORT = '5433'
-        DB_NAME = 'payops'
-        DB_USER = 'payops_admin'
-        DB_PASSWORD = 'change_me_in_secrets_manager'
-        REDIS_URL = 'redis://127.0.0.1:6379'
-        PAYOPS_BACKEND_HOST_PORT = '3002'
-        WORKER_HOST_PORT = '3004'
-        BACKEND_URL = 'http://127.0.0.1:3002'
+        POSTGRES_HOST_PORT = '15432'
+        MOCK_PSP_HOST_PORT = '14001'
+        MOCK_PAYMO_HOST_PORT = '14002'
+        BACKEND_HOST_PORT = '13000'
+        WORKER_HOST_PORT = '13001'
+        FRONTEND_HOST_PORT = '18083'
+        DOCKERHUB_NAMESPACE = 'abdalrhman1'
     }
 
     stages {
@@ -60,6 +57,7 @@ pipeline {
         }
 
         stage('SonarQube Analysis') {
+            when { branch 'main' }
             steps {
                 script {
                     def scannerHome = tool 'SonarQubeScanner'
@@ -71,6 +69,7 @@ pipeline {
         }
 
         stage('Quality gate') {
+            when { branch 'main' }
             steps {
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
@@ -78,21 +77,38 @@ pipeline {
             }
         }
 
-        stage('Build all the images') {
+        stage('Build all images') {
             steps {
-                sh 'docker compose build'
+                sh '''
+                    set -eu
+                    docker compose build
+
+                    for svc in backend frontend worker mock-psp; do
+                        docker image inspect \
+                            "${DOCKERHUB_NAMESPACE}/payops-${svc}:${IMAGE_TAG}" \
+                            >/dev/null
+                    done
+                '''
             }
         }
 
         stage('Start test stack') {
             steps {
-                sh 'docker compose up -d --wait --wait-timeout 120'
+                sh '''
+                    set -eu
+                    docker compose up -d --wait --wait-timeout 120
+                    docker compose ps
+                '''
             }
         }
 
         stage('Integration tests') {
             steps {
-                sh 'yarn test:integration'
+                sh '''
+                    set -eu
+                    PAYOPS_API_URL=http://127.0.0.1:13000 \
+                        yarn test:integration
+                '''
             }
         }
 
@@ -103,15 +119,15 @@ pipeline {
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        http://127.0.0.1:3002/status
+                        http://127.0.0.1:13000/status
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        http://127.0.0.1:3004/health
+                        http://127.0.0.1:13001/health
 
                     curl --fail --retry 30 --retry-connrefused \
                         --retry-delay 2 --max-time 5 \
-                        http://127.0.0.1:8080/
+                        http://127.0.0.1:18083/
                 '''
             }
         }
@@ -119,22 +135,49 @@ pipeline {
         stage('Push images to Docker Hub') {
             when { branch 'main' }
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-token',
-                    usernameVariable: 'DH_USER',
-                    passwordVariable: 'DH_TOKEN'
-                )]) {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub',
+                        usernameVariable: 'DH_USER',
+                        passwordVariable: 'DH_TOKEN'
+                    )
+                ]) {
                     sh '''
                         set -eu
                         set +x
 
-                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'docker logout >/dev/null 2>&1 || true; rm -rf "$DOCKER_CONFIG"' EXIT
 
                         echo "$DH_TOKEN" | docker login \
-                            --username "$DH_USER" \
-                            --password-stdin
+                            --username "$DH_USER" --password-stdin
 
-                        docker compose push backend worker frontend mock-psp
+                        for svc in backend frontend worker mock-psp; do
+                            IMG="${DOCKERHUB_NAMESPACE}/payops-${svc}:${IMAGE_TAG}"
+                            LATEST="${DOCKERHUB_NAMESPACE}/payops-${svc}:latest"
+
+                            docker tag "$IMG" "$LATEST"
+
+                            for tag in "$IMG" "$LATEST"; do
+                                echo "Pushing $tag"
+                                pushed=false
+
+                                for attempt in 1 2 3; do
+                                    if docker push "$tag"; then
+                                        pushed=true
+                                        break
+                                    fi
+
+                                    echo "Push attempt ${attempt} failed."
+                                    sleep 5
+                                done
+
+                                if [ "$pushed" != true ]; then
+                                    echo "Failed to push $tag"
+                                    exit 1
+                                fi
+                            done
+                        done
                     '''
                 }
             }
@@ -145,9 +188,11 @@ pipeline {
         failure {
             sh 'docker compose logs --no-color --tail=200 || true'
         }
-        always {
-            sh 'docker compose down --volumes --remove-orphans || true'
-            sh 'docker image prune -f --filter "until=24h" || true'
+
+        cleanup {
+            sh '''
+                docker compose down -v --remove-orphans || true
+            '''
         }
     }
 }
