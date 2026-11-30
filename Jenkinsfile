@@ -11,6 +11,8 @@ pipeline {
         DOCKER_BUILDKIT = '1'
         IMAGE_TAG = "${BUILD_NUMBER}"
         COMPOSE_PROJECT_NAME = "payops-${BUILD_NUMBER}"
+        PAYOPS_ECOMMERCE_NETWORK = "payops-${BUILD_NUMBER}-ecommerce-backend"
+        PAYOPS_NETWORK_CREATED = 'false'
         POSTGRES_HOST_PORT = '15432'
         MOCK_PSP_HOST_PORT = '14001'
         MOCK_PAYMO_HOST_PORT = '14002'
@@ -89,6 +91,25 @@ pipeline {
                             >/dev/null
                     done
                 '''
+            }
+        }
+
+        stage('Prepare test network') {
+            steps {
+                script {
+                    sh '''
+                        set -eu
+
+                        if docker network inspect "$PAYOPS_ECOMMERCE_NETWORK" >/dev/null 2>&1; then
+                            echo "Refusing to reuse existing network: $PAYOPS_ECOMMERCE_NETWORK"
+                            exit 1
+                        fi
+
+                        docker network create "$PAYOPS_ECOMMERCE_NETWORK"
+                    '''
+
+                    env.PAYOPS_NETWORK_CREATED = 'true'
+                }
             }
         }
 
@@ -192,6 +213,10 @@ pipeline {
         cleanup {
             sh '''
                 docker compose down --remove-orphans || true
+
+                if [ "$PAYOPS_NETWORK_CREATED" = "true" ]; then
+                    docker network rm "$PAYOPS_ECOMMERCE_NETWORK" || true
+                fi
             '''
         }
     }

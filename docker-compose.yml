@@ -161,4 +161,4 @@ volumes:
 networks:
   ecommerce-backend:
     external: true
-    name: payops-v2_backend
+    name: ${PAYOPS_ECOMMERCE_NETWORK:-payops-v2_backend}
