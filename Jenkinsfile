@@ -240,7 +240,11 @@ pipeline {
         stage('Open GitOps deployment PR') {
             when { branch 'main' }
             steps {
-                withCredentials([string(credentialsId: 'github-token', variable: 'GH_TOKEN')]) {
+                withCredentials([usernamePassword(
+                    credentialsId: 'github-token',
+                    usernameVariable: 'GH_USER',
+                    passwordVariable: 'GH_TOKEN'
+                )]) {
                     sh '''
                         set -eu
                         set +x
