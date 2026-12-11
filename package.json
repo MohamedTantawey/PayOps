@@ -19,7 +19,8 @@
     "start:worker": "yarn workspace @payops/worker start",
     "dev:worker": "yarn workspace @payops/worker dev",
     "start:mock-psp": "yarn workspace @payops/mock-psp start",
-    "start:frontend": "yarn workspace @payops/frontend dev"
+    "start:frontend": "yarn workspace @payops/frontend dev",
+    "test:coverage": "c8 --reporter=text --reporter=lcov --include=backend/src/** --include=worker/src/** --exclude=**/test/** --exclude=**/node_modules/** yarn test:unit"
   },
   "keywords": [
     "payments",
@@ -30,5 +31,8 @@
     "payops"
   ],
   "author": "PayOps Team",
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "c8": "^12.0.0"
+  }
 }

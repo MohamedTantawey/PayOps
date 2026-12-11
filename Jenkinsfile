@@ -78,9 +78,9 @@ pipeline {
             }
         }
 
-        stage('Unit tests') {
+        stage('Unit tests and coverage') {
             steps {
-                sh 'yarn test:unit'
+                sh 'yarn test:coverage'
             }
         }
 
