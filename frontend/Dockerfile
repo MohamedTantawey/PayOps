@@ -13,6 +13,8 @@ RUN yarn install --frozen-lockfile --production=false
 COPY frontend ./frontend
 ARG VITE_MOCK_PSP_WEBHOOK_URL=http://mock-psp:4001/webhook
 ENV VITE_MOCK_PSP_WEBHOOK_URL=$VITE_MOCK_PSP_WEBHOOK_URL
+ARG VITE_API_URL=/payops
+ENV VITE_API_URL=$VITE_API_URL
 RUN yarn workspace @payops/frontend build
 
 FROM nginx:1.27-alpine
